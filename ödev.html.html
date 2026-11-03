@@ -1,0 +1,222 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Araba Oyunu</title>
+<style>
+body {
+ margin:0;
+ overflow:hidden;
+ background:#111;
+ font-family:Arial;
+}
+#info {
+ position:absolute;
+ top:10px;
+ left:10px;
+ color:white;
+ font-size:22px;
+ z-index:2;
+}
+#controls {
+ position:absolute;
+ bottom:25px;
+ width:100%;
+ display:flex;
+ justify-content:space-around;
+ z-index:3;
+}
+button {
+ padding:18px 28px;
+ font-size:20px;
+ border:0;
+ border-radius:15px;
+ background:#ff9800;
+ color:white;
+}
+</style>
+</head>
+<body>
+
+<div id="info">🏎️ 3D YARIŞ | Puan: <span id="score">0</span></div>
+<div id="controls">
+<button id="left">⬅️</button>
+<button id="gas">GAZ 🚀</button>
+<button id="right">➡️</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 20, 100);
+
+const camera = new THREE.PerspectiveCamera(
+ 70, window.innerWidth/window.innerHeight, 0.1, 1000
+);
+camera.position.set(0,6,10);
+camera.lookAt(0,0,0);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth,window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x444444,2));
+
+const light = new THREE.DirectionalLight(0xffffff,2);
+light.position.set(5,10,5);
+scene.add(light);
+
+// Yol
+const road = new THREE.Mesh(
+ new THREE.PlaneGeometry(12,200),
+ new THREE.MeshStandardMaterial({color:0x333333})
+);
+road.rotation.x=-Math.PI/2;
+road.position.z=-40;
+scene.add(road);
+
+// Yol çizgileri
+const lines=[];
+for(let i=0;i<30;i++){
+ const line=new THREE.Mesh(
+  new THREE.BoxGeometry(0.15,0.03,2),
+  new THREE.MeshBasicMaterial({color:0xffffff})
+ );
+ line.position.set(0,0.03,20-i*5);
+ scene.add(line);
+ lines.push(line);
+}
+
+// Çim
+const grass=new THREE.Mesh(
+ new THREE.PlaneGeometry(200,200),
+ new THREE.MeshStandardMaterial({color:0x228833})
+);
+grass.rotation.x=-Math.PI/2;
+grass.position.y=-0.08;
+grass.position.z=-40;
+scene.add(grass);
+
+// Araba oluştur
+function makeCar(color){
+ const car=new THREE.Group();
+
+ const body=new THREE.Mesh(
+  new THREE.BoxGeometry(1.5,0.55,2.5),
+  new THREE.MeshStandardMaterial({color})
+ );
+ body.position.y=0.65;
+ car.add(body);
+
+ const top=new THREE.Mesh(
+  new THREE.BoxGeometry(1.15,0.55,1.15),
+  new THREE.MeshStandardMaterial({color:0x222222})
+ );
+ top.position.set(0,1.15,-0.1);
+ car.add(top);
+
+ for(let x of [-0.8,0.8]){
+  for(let z of [-0.8,0.8]){
+   const wheel=new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32,0.32,0.2,16),
+    new THREE.MeshStandardMaterial({color:0x111111})
+   );
+   wheel.rotation.z=Math.PI/2;
+   wheel.position.set(x,0.4,z);
+   car.add(wheel);
+  }
+ }
+ return car;
+}
+
+const player=makeCar(0xff0000);
+player.position.set(0,0,4);
+scene.add(player);
+
+const enemies=[];
+for(let i=0;i<5;i++){
+ const enemy=makeCar(0x0066ff);
+ enemy.position.set([-3,0,3][i%3],0,-15-i*18);
+ scene.add(enemy);
+ enemies.push(enemy);
+}
+
+let speed=0.35;
+let score=0;
+let left=false,right=false,gas=false;
+
+function control(id,down,up){
+ const btn=document.getElementById(id);
+ btn.addEventListener('pointerdown',e=>{e.preventDefault();down()});
+ btn.addEventListener('pointerup',up);
+ btn.addEventListener('pointerleave',up);
+ btn.addEventListener('pointercancel',up);
+}
+control('left',()=>left=true,()=>left=false);
+control('right',()=>right=true,()=>right=false);
+control('gas',()=>gas=true,()=>gas=false);
+
+window.addEventListener('keydown',e=>{
+ if(e.key==='ArrowLeft'||e.key==='a')left=true;
+ if(e.key==='ArrowRight'||e.key==='d')right=true;
+ if(e.key==='ArrowUp'||e.key==='w')gas=true;
+});
+window.addEventListener('keyup',e=>{
+ if(e.key==='ArrowLeft'||e.key==='a')left=false;
+ if(e.key==='ArrowRight'||e.key==='d')right=false;
+ if(e.key==='ArrowUp'||e.key==='w')gas=false;
+});
+
+let gameOver=false;
+
+function animate(){
+ requestAnimationFrame(animate);
+
+ if(!gameOver){
+  speed=gas?0.8:0.35;
+
+  if(left)player.position.x-=0.12;
+  if(right)player.position.x+=0.12;
+
+  player.position.x=Math.max(-4.5,Math.min(4.5,player.position.x));
+
+  lines.forEach(line=>{
+   line.position.z+=speed;
+   if(line.position.z>10)line.position.z-=150;
+  });
+
+  enemies.forEach(enemy=>{
+   enemy.position.z+=speed;
+
+   if(enemy.position.z>10){
+    enemy.position.z=-90;
+    enemy.position.x=[-3,0,3][Math.floor(Math.random()*3)];
+    score+=10;
+    document.getElementById('score').innerText=score;
+   }
+
+   if(Math.abs(enemy.position.x-player.position.x)<1.3 &&
+      Math.abs(enemy.position.z-player.position.z)<2){
+    gameOver=true;
+    alert('KAZA YAPTIN! Puanın: '+score);
+    location.reload();
+   }
+  });
+ }
+
+ renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener('resize',()=>{
+ camera.aspect=window.innerWidth/window.innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(window.innerWidth,window.innerHeight);
+});
+</script>
+</body>
+</html>
