@@ -1,0 +1,25 @@
+
+    body {
+      background-color: #f0f0f0;
+      font-family: Arial, Helvetica, sans-serif;
+      margin: 20px;
+    }
+
+    .cerceve {
+      background-color: #163274;
+      color: #ffffff;
+      padding: 25px;
+      border-radius: 15px 15px 0 0;
+    }
+
+    .cerceve h1 {
+        margin: 0;
+      font-size: 22px;
+      font-weight: bold;
+
+    }
+    nav ul{
+    list-style-type:none;
+    display:flex;
+    gap:10px;
+}
